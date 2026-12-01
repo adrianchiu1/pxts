@@ -121,9 +121,9 @@ df.ts.mcm_plot()                           # also on the accessor
 Shared options: `title`, `source`, `notes`, `size` (`"standard"` 480x278,
 `"narrow"` 371x278, `"tall"` 480x480), `scale` (up to 1.5), `recessions`,
 `legend`, `end_labels`, `last_values`, `clip`, `yfmt`, `backend`. Both backends
-draw the same resolved layout, so matplotlib and plotly output match. With no
-`title`, the chart shows the placeholder "[Key takeaway]" as its title and the
-name of the variable holding the data as its subtitle. Plotly charts zoom and
+draw the same resolved layout, so matplotlib and plotly output match. A missing
+title defaults to the placeholder "Title", and a missing subtitle to the name of
+the variable holding the data (pass `"sub": ""` for none). Plotly charts zoom and
 pan (double-click to reset); direct labels and latest values follow the data. Text over
 the line limits (title 2, subtitle 1, source and notes 2) is cut and raises an
 `MCMStyleWarning`. `examples/mcm_demo.py` draws every form.

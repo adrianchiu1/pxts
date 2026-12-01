@@ -16,9 +16,10 @@ Options shared by every mcm_* function (keyword only):
 
     title         str, or dict with 'main' and 'sub'. The title states the
                   takeaway (at most two lines); the subtitle says what is
-                  plotted and in what units (one line). Default: the
-                  placeholder "[Key takeaway]" as the title, and the name of
-                  the variable holding the data as the subtitle.
+                  plotted and in what units (one line). A missing title
+                  defaults to the placeholder "Title"; a missing subtitle to
+                  the name of the variable holding the data (pass sub="" for
+                  no subtitle).
     source        agency name or list of names -> "Source: BEA, Federal
                   Reserve; MCM calculations". None -> "Source: MCM calculations".
     notes         str or list: brief footer notes, joined as "Note: a; b".
@@ -57,7 +58,7 @@ __all__ = ["mcm_plot", "mcm_ohlcplot", "mcm_barplot", "mcm_areaplot", "mcm_scatt
 _COMMON = ("title", "source", "notes", "size", "scale", "recessions", "legend", "legend_above",
            "end_labels", "last_values", "clip", "yfmt", "backend")
 _PIE_NOTE = "shown as bars rather than a pie, per house style"
-TITLE_PLACEHOLDER = "[Key takeaway]"
+TITLE_PLACEHOLDER = "Title"
 
 
 # ---------------------------------------------------------------------------
@@ -89,8 +90,8 @@ def _infer_name(data):
 def _base_spec(opts: dict, data=None, default_size: str = "standard") -> dict:
     """Split the shared options into an engine spec; reject anything unknown.
 
-    With no title, the chart says so: a placeholder where the takeaway goes, and
-    the name of the variable holding `data` where the description goes.
+    A missing title becomes a placeholder; a missing subtitle becomes the name of
+    the variable holding `data`. Each defaults on its own.
     """
     bad = sorted(set(opts) - set(_COMMON))
     if bad:
@@ -99,11 +100,13 @@ def _base_spec(opts: dict, data=None, default_size: str = "standard") -> dict:
     if title is not None and not isinstance(title, (str, dict)):
         raise ValueError(f"title must be str, dict or None, got {type(title).__name__}")
     if isinstance(title, dict):
-        main, sub = title.get("main"), title.get("sub") or title.get("subtitle")
+        main, sub = title.get("main"), title.get("sub", title.get("subtitle"))
     else:
         main, sub = title, None
-    if title is None:
-        main, sub = TITLE_PLACEHOLDER, _infer_name(data) if data is not None else None
+    if main is None:
+        main = TITLE_PLACEHOLDER
+    if sub is None and data is not None:
+        sub = _infer_name(data)
     size = opts.get("size") or default_size
     if size not in MCM_CANVAS:
         raise ValueError(f"size must be one of {list(MCM_CANVAS)}, got {size!r}")

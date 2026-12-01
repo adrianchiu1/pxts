@@ -201,9 +201,14 @@ def test_default_title_is_placeholder_and_variable_name():
     for fig in (mcm_plot(gdp_growth, backend="plotly"), gdp_growth.ts.mcm_plot(backend="matplotlib"),
                 mcm_barplot(gdp_growth, backend="plotly"), mcm_areaplot(gdp_growth, backend="plotly")):
         texts = _texts(fig)
-        assert "[Key takeaway]" in texts and "gdp_growth" in texts
+        assert "Title" in texts and "gdp_growth" in texts
+    # each half defaults on its own
     texts = _texts(mcm_plot(gdp_growth, title="A leads", backend="plotly"))
-    assert "[Key takeaway]" not in texts and "gdp_growth" not in texts
+    assert "A leads" in texts and "Title" not in texts and "gdp_growth" in texts
+    texts = _texts(mcm_plot(gdp_growth, title={"sub": "Growth, %"}, backend="plotly"))
+    assert "Title" in texts and "Growth, %" in texts and "gdp_growth" not in texts
+    texts = _texts(mcm_plot(gdp_growth, title={"main": "A leads", "sub": ""}, backend="plotly"))
+    assert "gdp_growth" not in texts
 
 
 def test_default_source_is_house():
@@ -221,7 +226,7 @@ def test_plotly_zoom_is_on_and_labels_follow_data(ts):
     assert min(fig.layout.yaxis.tickvals) < lo and max(fig.layout.yaxis.tickvals) > hi
     direct = [a for a in fig.layout.annotations if a.text in ("<b>A</b>", "<b>B</b>")]
     assert len(direct) == 2 and all(a.xref == "x" and a.yref == "y" for a in direct)
-    title = [a for a in fig.layout.annotations if a.text == "[Key takeaway]"][0]
+    title = [a for a in fig.layout.annotations if a.text == "Title"][0]
     assert title.xref == "paper" and title.yref == "paper"
 
 
