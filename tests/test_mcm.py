@@ -89,7 +89,7 @@ class TestCharts:
         assert _size(fig) == (720, 417)                  # 480 x 278 at 1.5x
         texts = _texts(fig)
         assert "A leads B" in texts and "Growth, %" in texts
-        assert "Source: BEA; GIC Calculations. Note: illustrative" in texts
+        assert "Source: BEA; MCM calculations. Note: illustrative" in texts
 
     def test_direct_labels_not_legend(self, ts, backend):
         texts = _texts(mcm_plot(ts, backend=backend))
@@ -193,6 +193,36 @@ def test_long_title_warns(ts):
 def test_unknown_option_rejected(ts):
     with pytest.raises(TypeError, match="font"):
         mcm_plot(ts, font={"size": 20}, backend="plotly")
+
+
+def test_default_title_is_placeholder_and_variable_name():
+    idx = pd.date_range("2020-01-01", periods=8, freq="QS")
+    gdp_growth = pd.DataFrame({"A": range(8), "B": range(1, 9)}, index=idx)
+    for fig in (mcm_plot(gdp_growth, backend="plotly"), gdp_growth.ts.mcm_plot(backend="matplotlib"),
+                mcm_barplot(gdp_growth, backend="plotly"), mcm_areaplot(gdp_growth, backend="plotly")):
+        texts = _texts(fig)
+        assert "[Key takeaway]" in texts and "gdp_growth" in texts
+    texts = _texts(mcm_plot(gdp_growth, title="A leads", backend="plotly"))
+    assert "[Key takeaway]" not in texts and "gdp_growth" not in texts
+
+
+def test_default_source_is_house():
+    idx = pd.date_range("2020-01-01", periods=8, freq="QS")
+    df = pd.DataFrame({"A": range(8)}, index=idx)
+    assert "Source: MCM calculations" in _texts(mcm_plot(df, backend="plotly"))
+
+
+def test_plotly_zoom_is_on_and_labels_follow_data(ts):
+    fig = mcm_plot(ts, backend="plotly")
+    assert fig.layout.dragmode == "zoom"
+    assert fig.layout.xaxis.fixedrange is False and fig.layout.yaxis.fixedrange is False
+    assert fig.layout.xaxis.tickmode == "auto"                      # date ticks adapt to the zoom
+    lo, hi = fig.layout.yaxis.range                                 # y ticks continue past the view
+    assert min(fig.layout.yaxis.tickvals) < lo and max(fig.layout.yaxis.tickvals) > hi
+    direct = [a for a in fig.layout.annotations if a.text in ("<b>A</b>", "<b>B</b>")]
+    assert len(direct) == 2 and all(a.xref == "x" and a.yref == "y" for a in direct)
+    title = [a for a in fig.layout.annotations if a.text == "[Key takeaway]"][0]
+    assert title.xref == "paper" and title.yref == "paper"
 
 
 def test_plotly_ignores_pxts_default_template(ts):

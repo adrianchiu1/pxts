@@ -66,6 +66,8 @@ class Text:
     color: str = INK
     anchor: str = "start"       # start | middle | end
     rotate: bool = False        # rotated 90 degrees anticlockwise about (x, y)
+    tie: str = ""               # "" fixed on the canvas | "xy" | "y": follows the data of
+    panel: int = 0              #   this panel when an interactive backend zooms or pans
 
 
 @dataclass
@@ -99,6 +101,8 @@ class Circle:
 class Poly:
     pts: list
     color: str = INK
+    tie: str = ""               # "x": the last point follows the data x of `panel`
+    panel: int = 0
 
 
 @dataclass
@@ -823,9 +827,11 @@ def build_chart(s, _no_auto=False) -> Plan:
             for x, e in q["ext"].items():
                 X = sx(x)
                 if e[1] > d["hi"]:
-                    plan.prims.append(Poly([(X - 3, q["top"] + 6), (X + 3, q["top"] + 6), (X, q["top"] + 1)]))
+                    plan.prims.append(Poly([(X - 3, q["top"] + 6), (X + 3, q["top"] + 6), (X, q["top"] + 1)],
+                                           tie="x", panel=qi))
                 if e[0] < d["lo"]:
-                    plan.prims.append(Poly([(X - 3, q["bot"] - 6), (X + 3, q["bot"] - 6), (X, q["bot"] - 1)]))
+                    plan.prims.append(Poly([(X - 3, q["bot"] - 6), (X + 3, q["bot"] - 6), (X, q["bot"] - 1)],
+                                           tie="x", panel=qi))
         for se in p["series"]:
             if se["type"] != "line":
                 continue
@@ -852,10 +858,10 @@ def build_chart(s, _no_auto=False) -> Plan:
                 else:
                     continue
                 plan.prims.append(Text(xy[0], xy[1], se["label"], anchor="middle", bold=True,
-                                       color=label_color(se["color"])))
+                                       color=label_color(se["color"]), tie="xy", panel=qi))
         for py, txt, color in _decollide([(sy(v), txt, label_color(se["color"]))
                                           for se, txt, v in q["lasts"]], q["bot"]):
-            plan.prims.append(Text(R + 6, py + 4, txt, color=color))
+            plan.prims.append(Text(R + 6, py + 4, txt, color=color, tie="y", panel=qi))
 
     # ---- floating legend: emptiest corner of the top panel, no background ----
     if need_legend and not s.get("legend_above"):
@@ -948,7 +954,8 @@ def build_dual(s) -> Plan:
     pos = _place_labels(list(zip(labs, PX)), box)
     if pos:
         for (x, y), lab, se in zip(pos, labs, ser):
-            plan.prims.append(Text(x, y, lab, anchor="middle", bold=True, color=label_color(se["color"])))
+            plan.prims.append(Text(x, y, lab, anchor="middle", bold=True, color=label_color(se["color"]),
+                                   tie="xy"))
     else:
         _warn(s.get("title"), "no clean spot for a direct label; falling back to a legend.")
         _floating_legend(plan.prims, [(lab, se["color"], "line") for lab, se in zip(labs, ser)],
@@ -1025,7 +1032,7 @@ def build_scatter(s) -> Plan:
             if ends[i][0] - ends[i - 1][0] < 13:
                 ends[i][0] = ends[i - 1][0] + 13
         for py, txt, color in ends:
-            plan.prims.append(Text(R + 6, py + 4, txt, color=color))
+            plan.prims.append(Text(R + 6, py + 4, txt, color=color, tie="y"))
     return plan
 
 
@@ -1079,7 +1086,7 @@ def build_barh(s) -> Plan:
     if s.get("x_title"):
         plan.prims.append(Text((L + R) / 2, xt_y, s["x_title"], anchor="middle"))
     for i, c in enumerate(cats):
-        plan.prims.append(Text(L - 8, top + band * (i + 0.5) + 4, c, anchor="end"))
+        plan.prims.append(Text(L - 8, top + band * (i + 0.5) + 4, c, anchor="end", tie="y"))
     nb, gw = len(bars), 0.8
     bw = 0.6 if stacked else gw / nb
     bh = bw if stacked else bw * 0.9
@@ -1096,7 +1103,7 @@ def build_barh(s) -> Plan:
             if show_vals:
                 v = se["vals"][i]
                 plan.prims.append(Text(r[1] + 4 if v >= 0 else r[0] - 4, (r[2] + r[3]) / 2 + 4, vf(v),
-                                       anchor="start" if v >= 0 else "end"))
+                                       anchor="start" if v >= 0 else "end", tie="xy"))
     if d["lo"] < 0 < d["hi"]:
         pp.items.append(Item("vline", x=[0], width=ZERO_W))
     dpts = []

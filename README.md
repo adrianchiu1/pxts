@@ -100,7 +100,7 @@ fig = mcm_plot(
     df,
     title={"main": "Economy A has outgrown Economy B by 0.5pp a year since 2022",
            "sub": "Real GDP growth, % y/y, quarterly to 3Q26"},
-    source=["BEA"],                        # -> "Source: BEA; GIC Calculations"
+    source=["BEA"],                        # -> "Source: BEA; MCM calculations"
     notes=["2026 forecast (dashed)"],
     forecast_from="2026-01-01",
     recessions=[("2020-01-01", "2020-07-01")],
@@ -121,7 +121,10 @@ df.ts.mcm_plot()                           # also on the accessor
 Shared options: `title`, `source`, `notes`, `size` (`"standard"` 480x278,
 `"narrow"` 371x278, `"tall"` 480x480), `scale` (up to 1.5), `recessions`,
 `legend`, `end_labels`, `last_values`, `clip`, `yfmt`, `backend`. Both backends
-draw the same resolved layout, so matplotlib and plotly output match. Text over
+draw the same resolved layout, so matplotlib and plotly output match. With no
+`title`, the chart shows the placeholder "[Key takeaway]" as its title and the
+name of the variable holding the data as its subtitle. Plotly charts zoom and
+pan (double-click to reset); direct labels and latest values follow the data. Text over
 the line limits (title 2, subtitle 1, source and notes 2) is cut and raises an
 `MCMStyleWarning`. `examples/mcm_demo.py` draws every form.
 

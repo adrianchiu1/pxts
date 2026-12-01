@@ -16,9 +16,11 @@ Options shared by every mcm_* function (keyword only):
 
     title         str, or dict with 'main' and 'sub'. The title states the
                   takeaway (at most two lines); the subtitle says what is
-                  plotted and in what units (one line).
+                  plotted and in what units (one line). Default: the
+                  placeholder "[Key takeaway]" as the title, and the name of
+                  the variable holding the data as the subtitle.
     source        agency name or list of names -> "Source: BEA, Federal
-                  Reserve; GIC Calculations". None -> "Source: GIC Calculations".
+                  Reserve; MCM calculations". None -> "Source: MCM calculations".
     notes         str or list: brief footer notes, joined as "Note: a; b".
     size          'standard' (480x278), 'narrow' (371x278, side by side) or
                   'tall' (480x480, stacked panels).
@@ -36,6 +38,7 @@ Options shared by every mcm_* function (keyword only):
 """
 from __future__ import annotations
 
+import sys
 import warnings
 
 import numpy as np
@@ -54,6 +57,7 @@ __all__ = ["mcm_plot", "mcm_ohlcplot", "mcm_barplot", "mcm_areaplot", "mcm_scatt
 _COMMON = ("title", "source", "notes", "size", "scale", "recessions", "legend", "legend_above",
            "end_labels", "last_values", "clip", "yfmt", "backend")
 _PIE_NOTE = "shown as bars rather than a pie, per house style"
+TITLE_PLACEHOLDER = "[Key takeaway]"
 
 
 # ---------------------------------------------------------------------------
@@ -69,8 +73,25 @@ def _source_line(source) -> str:
     return "Source: " + (", ".join(names) + "; " if names else "") + MCM_HOUSE_SOURCE
 
 
-def _base_spec(opts: dict, default_size: str = "standard") -> dict:
-    """Split the shared options into an engine spec; reject anything unknown."""
+def _infer_name(data):
+    """Name of the caller's variable holding `data`, as tsplot does for its default title."""
+    try:
+        frame = sys._getframe(1)
+        while frame is not None and frame.f_globals.get("__name__", "").split(".")[0] == "pxts":
+            frame = frame.f_back
+        if frame is not None:
+            return next((n for n, v in frame.f_locals.items() if v is data and not n.startswith("_")), None)
+    except Exception:
+        pass
+    return None
+
+
+def _base_spec(opts: dict, data=None, default_size: str = "standard") -> dict:
+    """Split the shared options into an engine spec; reject anything unknown.
+
+    With no title, the chart says so: a placeholder where the takeaway goes, and
+    the name of the variable holding `data` where the description goes.
+    """
     bad = sorted(set(opts) - set(_COMMON))
     if bad:
         raise TypeError(f"unexpected keyword argument(s) {bad}; shared options are {list(_COMMON)}")
@@ -81,6 +102,8 @@ def _base_spec(opts: dict, default_size: str = "standard") -> dict:
         main, sub = title.get("main"), title.get("sub") or title.get("subtitle")
     else:
         main, sub = title, None
+    if title is None:
+        main, sub = TITLE_PLACEHOLDER, _infer_name(data) if data is not None else None
     size = opts.get("size") or default_size
     if size not in MCM_CANVAS:
         raise ValueError(f"size must be one of {list(MCM_CANVAS)}, got {size!r}")
@@ -211,9 +234,10 @@ def mcm_plot(df, *, yaxis=None, yaxis2=None, xaxis=None, colors=None, forecast_f
     """
     validate_ts(df)
     left, right, names = _resolve_cols(df, yaxis, yaxis2)
+    spec = _base_spec(opts, df)
     df, xr = _slice(df, xaxis)
     x = E.index_days(df.index)
-    spec = {**_base_spec(opts), **xr, "x_date": True}
+    spec.update(xr, x_date=True)
     cols = left + right
     pal = _palette(cols, colors)
     series = [{"label": names.get(c, c), "color": pal[i], "pts": _pts(x, df[c]),
@@ -268,6 +292,7 @@ def mcm_ohlcplot(df, *, open=None, high=None, low=None, close=None, overlays=Non
         **opts: shared options, see the pxts.mcm module docstring.
     """
     validate_ts(df)
+    spec = _base_spec(opts, df)
     df, _ = _slice(df, xaxis)
     k = _ohlc_cols(df, dict(open=open, high=high, low=low, close=close))
     df = df.dropna(subset=list(k.values()))
@@ -280,7 +305,6 @@ def mcm_ohlcplot(df, *, open=None, high=None, low=None, close=None, overlays=Non
     pos = list(range(n))
     tip = E.date_tip_format(days)
     at = lambda d: float(np.interp(d, days, pos))      # a date's place on the evenly spaced axis
-    spec = _base_spec(opts)
     spec["x_cats"] = [E.format_date(d, tip) for d in days]
     spec["recessions"] = [(at(a), at(b)) for a, b in spec["recessions"]]
     _axis_opts(spec, xaxis, yaxis)
@@ -333,6 +357,7 @@ def mcm_barplot(df, *, cols=None, stacked=False, horizontal=False, total=None, s
         forecast_from: date (columns on a DatetimeIndex): later columns at 50% opacity.
         **opts: shared options, see the pxts.mcm module docstring.
     """
+    spec = _base_spec(opts, opts.pop("_data", df))
     if isinstance(df, pd.Series):
         df = df.to_frame(df.name or "Value")
     names = {}
@@ -353,7 +378,7 @@ def mcm_barplot(df, *, cols=None, stacked=False, horizontal=False, total=None, s
     elif isinstance(total, str):
         total_vals, total_name = df[total], total
     pal = _palette(cols, colors)
-    spec = {**_base_spec(opts), **xr}
+    spec.update(xr)
 
     if horizontal:
         if sort is None or sort is True:
@@ -410,7 +435,7 @@ def mcm_pieplot(shares, **kwargs):
     notes = [notes] if isinstance(notes, str) else list(notes or [])
     kwargs.setdefault("yfmt", ".0f")
     return mcm_barplot(s.to_frame(s.name or "Share"), horizontal=True, sort=True, value_labels=True,
-                       notes=notes + [_PIE_NOTE], **kwargs)
+                       notes=notes + [_PIE_NOTE], _data=shares, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -441,9 +466,10 @@ def mcm_areaplot(df, *, cols=None, stacked=True, opacity=None, yaxis=None, xaxis
     if isinstance(cols, dict):
         names, cols = {v: n for n, v in cols.items()}, list(cols.values())
     cols = list(cols) if cols is not None else list(df.columns)
+    spec = _base_spec(opts, df)
     df, xr = _slice(df, xaxis)
     x = E.index_days(df.index)
-    spec = {**_base_spec(opts), **xr, "x_date": True}
+    spec.update(xr, x_date=True)
     _axis_opts(spec, xaxis, yaxis)
     if not stacked and spec["end_labels"] is None:
         spec["end_labels"] = True
@@ -478,6 +504,7 @@ def mcm_scatterplot(df, x, y, *, group=None, label=None, fit=True, xaxis=None, y
         **opts: shared options, see the pxts.mcm module docstring.
     """
     xaxis, yaxis = xaxis or {}, yaxis or {}
+    spec = _base_spec(opts, df)
     data = df.dropna(subset=[x, y])
     point_names = data[label] if label else pd.Series(data.index, index=data.index)
     groups = list(dict.fromkeys(data[group])) if group else [None]
@@ -488,7 +515,6 @@ def mcm_scatterplot(df, x, y, *, group=None, label=None, fit=True, xaxis=None, y
         series.append({"label": str(g) if group else "", "color": pal[i],
                        "pts": [(float(a), float(b), n) for a, b, n in
                                zip(data.loc[m, x], data.loc[m, y], point_names[m])]})
-    spec = _base_spec(opts)
     spec.update(series=series, fit=fit, x_title=xaxis.get("name", x), y_title=yaxis.get("name", y),
                 x_fmt=xaxis.get("fmt"), y_fmt=yaxis.get("fmt"))
     return _render(E.build_scatter(spec), opts)

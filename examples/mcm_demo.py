@@ -36,16 +36,19 @@ def charts():
     shock = pd.Series(0.0, index=q)
     shock.loc["2020-04-01"], shock.loc["2020-07-01"] = -9, -4
     shock.loc["2021-04-01"], shock.loc["2021-07-01"] = 7.5, 3
-    gdp = pd.DataFrame({f"Economy {k}": _ar(rng, len(q), mu, 0.7, 0.45) + shock.values * w
+    gdp_growth = pd.DataFrame({f"Economy {k}": _ar(rng, len(q), mu, 0.7, 0.45) + shock.values * w
                         for k, mu, w in (("A", 2.4, 1), ("B", 1.5, 1), ("C", 0.8, 0.8))}, index=q)
-    since = gdp.loc["2022":"2025"].mean()
+    since = gdp_growth.loc["2022":"2025"].mean()
     gap = since["Economy A"] - since["Economy B"]
     out["line"] = lambda b: mcm_plot(
-        gdp, forecast_from="2026-01-01", recessions=rec, yfmt=".1f", backend=b,
+        gdp_growth, forecast_from="2026-01-01", recessions=rec, yfmt=".1f", backend=b,
         title={"main": f"Economy A has {'outgrown' if gap >= 0 else 'grown more slowly than'} "
                        f"Economy B by {abs(gap):.1f}pp a year since 2022",
                "sub": f"Real GDP growth, % y/y, quarterly to {qlab(q[-1])}"},
         notes=[ILL, "2026 forecast (dashed)", "shading marks recession"])
+
+    # ---- defaults: no title given -> placeholder title, variable name as subtitle ----
+    out["defaults"] = lambda b: mcm_plot(gdp_growth, backend=b)
 
     # ---- line, dual axis ----
     lv, idx = 100.0, []

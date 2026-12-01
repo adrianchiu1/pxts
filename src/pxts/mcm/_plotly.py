@@ -1,8 +1,10 @@
 """plotly renderer for mcm_* charts: draws a resolved Plan, makes no layout decisions.
 
 The figure is the fixed design canvas scaled by `scale`, with zero margins, so
-paper coordinates are canvas pixels. Axis ranges are fixed (hover only, as in
-the house engine): direct labels and legends are placed for these ranges.
+paper coordinates are canvas pixels. Zoom and pan are on: axis ticks are
+plotly's own, and chrome tied to the data (direct labels, latest values,
+truncation markers) is anchored in data coordinates so it follows. Titles,
+footer and a fallback legend stay put; double-click restores the house view.
 """
 from __future__ import annotations
 
@@ -60,7 +62,7 @@ def render(plan: Plan, scale: float = 1.5):
     layout = dict(
         width=W * k, height=H * k, margin=dict(l=0, r=0, t=0, b=0, pad=0),
         template=go.layout.Template(), paper_bgcolor=MCM_CHART_BG, plot_bgcolor=MCM_CHART_BG,
-        showlegend=False, dragmode=False, barmode="overlay",
+        showlegend=False, dragmode="zoom", barmode="overlay",
         font=dict(family=MCM_FONT_FAMILY, size=12 * k, color=INK),
         hovermode={"x": "x unified", "y": "y unified"}.get(plan.hover, "closest"),
         hoversubplots="axis",
@@ -69,10 +71,37 @@ def render(plan: Plan, scale: float = 1.5):
                                   color=MCM_TOOLTIP_INK)),
     )
     tick = dict(ticks="outside", ticklen=5 * k, tickwidth=TICK_W * k, tickcolor=INK,
-                tickfont=dict(family=MCM_FONT_FAMILY, size=12 * k, color=INK), tickmode="array")
-    bare = dict(showgrid=False, zeroline=False, showline=False, fixedrange=True, automargin=False)
-    minor = lambda vals: dict(tickmode="array", tickvals=vals, ticks="outside", ticklen=3 * k,
-                              tickwidth=TICK_W * k, tickcolor=INK, showgrid=False)
+                tickfont=dict(family=MCM_FONT_FAMILY, size=12 * k, color=INK))
+    bare = dict(showgrid=False, zeroline=False, showline=False, fixedrange=False, automargin=False)
+    minor_style = dict(ticks="outside", ticklen=3 * k, tickwidth=TICK_W * k, tickcolor=INK, showgrid=False)
+
+    def ticks(vals, labels, minor_vals=()):
+        """The engine's ticks, in a form that keeps working when zoomed or panned.
+
+        Evenly stepped plain numbers are continued at the same step well beyond the
+        house view, with the engine's own number format; anything else stays as given.
+        """
+        vals, labels, minor_vals = list(vals), list(labels), list(minor_vals)
+        try:
+            plain = len(vals) > 1 and all(abs(float(l) - v) < 1e-9 for v, l in zip(vals, labels))
+        except (TypeError, ValueError):
+            plain = False
+        if plain:
+            step, n = vals[1] - vals[0], len(vals)
+            dec = max(len(l.partition(".")[2]) for l in labels)
+            vals = [round(vals[0] + i * step, 10) for i in range(-3 * n, 4 * n)]
+            labels = ["0" if abs(v) < 1e-9 else f"{v:.{dec}f}" for v in vals]
+            if minor_vals:
+                minor_vals = [v + step / 2 for v in vals]
+        out = dict(tickmode="array", tickvals=vals, ticktext=labels)
+        if minor_vals:
+            out["minor"] = dict(tickmode="array", tickvals=minor_vals, **minor_style)
+        return out
+
+    date_ticks = dict(tickmode="auto", tickformatstops=[
+        dict(dtickrange=[None, "M1"], value="%-d-%b-%y"),
+        dict(dtickrange=["M1", "M11"], value="%b-%y"),
+        dict(dtickrange=["M12", None], value="%Y")])
 
     for i, pp in enumerate(plan.panels):
         yref = "y" if i == 0 else f"y{i + 1}"          # a right-hand axis (single panel only) is y2
@@ -83,28 +112,27 @@ def render(plan: Plan, scale: float = 1.5):
             layout[yax].update(type="category", categoryorder="array", categoryarray=plan.y_cats,
                                showticklabels=False, ticks="")
         elif pp.show_y:
-            layout[yax].update(tickvals=pp.yticks, ticktext=pp.ylabels, minor=minor(pp.yminor), **tick)
+            layout[yax].update(**ticks(pp.yticks, pp.ylabels, pp.yminor), **tick)
         yref2 = None
         if pp.ylim2 is not None:
             yref2 = "y2"
             layout["yaxis2"] = dict(domain=domain, range=list(pp.ylim2), anchor="x", overlaying="y",
-                                    side="right", tickvals=pp.yticks2, ticktext=pp.ylabels2,
-                                    minor=minor(pp.yminor2), **bare, **tick)
+                                    side="right", **ticks(pp.yticks2, pp.ylabels2, pp.yminor2),
+                                    **bare, **tick)
         if pp.xticks:
-            xa = dict(domain=[pp.L / W, pp.R / W], anchor=yref, tickvals=X(pp.xticks), ticktext=pp.xlabels,
+            xa = dict(domain=[pp.L / W, pp.R / W], anchor=yref,
                       showspikes=plan.hover == "x", spikemode="across", spikesnap="hovered data",
                       spikecolor="rgba(0,0,0,0.6)", spikethickness=TICK_W * k, spikedash="solid",
                       ticklabelstandoff=round(-4 * k),      # label baseline 16 px below the plot, as designed
                       **bare, **tick)
-            if pp.xminor:
-                xa["minor"] = minor(pp.xminor)
             if plan.x_date:
-                xa.update(type="date", range=X(pp.xlim), hoverformat=plan.x_tip)
+                xa.update(type="date", range=X(pp.xlim), hoverformat=plan.x_tip,
+                          nticks=len(pp.xticks) + 2, **date_ticks)
             elif plan.x_cats:
                 xa.update(type="category", categoryorder="array", categoryarray=plan.x_cats,
-                          range=list(pp.xlim), tickvals=pp.xticks)
+                          range=list(pp.xlim), tickmode="array", tickvals=pp.xticks, ticktext=pp.xlabels)
             else:
-                xa.update(range=list(pp.xlim))
+                xa.update(range=list(pp.xlim), **ticks(pp.xticks, pp.xlabels, pp.xminor))
             layout["xaxis"] = xa
 
         for it in pp.items:
@@ -161,12 +189,19 @@ def render(plan: Plan, scale: float = 1.5):
                                              yaxis=ya, hoverinfo="skip"))
             elif it.kind == "dots":
                 fig.add_trace(go.Scatter(
-                    x=it.x, y=Y(it.y), mode="markers", cliponaxis=False, name=it.name, yaxis=ya,
+                    x=it.x, y=Y(it.y), mode="markers", name=it.name, yaxis=ya,
                     marker=dict(color=it.color, size=2 * it.r * k, opacity=1,
                                 line=dict(color=it.edge or it.color, width=0.75 * k)), **hover_args(it)))
 
     # chrome: canvas px -> paper coordinates (y flipped)
     px, py = (lambda x: x / W), (lambda y: 1 - y / H)
+
+    def data_xy(i):
+        """Canvas px -> data coordinates of panel i, and that panel's y-axis reference."""
+        pp = plan.panels[i]
+        fx = lambda x: pp.xlim[0] + (x - pp.L) / (pp.R - pp.L) * (pp.xlim[1] - pp.xlim[0])
+        fy = lambda y: pp.ylim[0] + (pp.bot - y) / (pp.bot - pp.top) * (pp.ylim[1] - pp.ylim[0])
+        return fx, fy, "y" if i == 0 else f"y{i + 1}"
     xanchor = {"start": "left", "middle": "center", "end": "right"}
     for p in plan.prims:
         if isinstance(p, Text):
@@ -179,6 +214,11 @@ def render(plan: Plan, scale: float = 1.5):
                 ann.update(x=px(p.x - mid), y=py(p.y), xanchor="center", yanchor="middle", textangle=-90)
             else:
                 ann.update(x=px(p.x), y=py(p.y - mid), xanchor=xanchor[p.anchor], yanchor="middle")
+            if p.tie:                          # anchored to the data, so it follows a zoom or pan
+                fx, fy, yref = data_xy(p.panel)
+                ann.update(yref=yref, y=fy(p.y - mid))
+                if p.tie == "xy":
+                    ann.update(xref="x", x=X([fx(p.x)])[0])
             annotations.append(ann)
         elif isinstance(p, Line):
             shapes.append(dict(type="line", xref="paper", yref="paper", x0=px(p.x1), x1=px(p.x2),
@@ -189,6 +229,13 @@ def render(plan: Plan, scale: float = 1.5):
         elif isinstance(p, Circle):
             shapes.append(dict(type="circle", xref="paper", yref="paper", x0=px(p.x - p.r), x1=px(p.x + p.r),
                                y0=py(p.y + p.r), y1=py(p.y - p.r), fillcolor=p.color, line_width=0))
+        elif isinstance(p, Poly) and p.tie:    # truncation marker: follows its observation's x
+            fx, _, _ = data_xy(p.panel)
+            ax_, ay_ = p.pts[-1]
+            path = "M" + " L".join(f"{(x - ax_) * k:g},{(ay_ - y) * k:g}" for x, y in p.pts) + " Z"
+            shapes.append(dict(type="path", xref="x", yref="paper", xsizemode="pixel", ysizemode="pixel",
+                               xanchor=X([fx(ax_)])[0], yanchor=py(ay_), path=path, fillcolor=p.color,
+                               line_width=0))
         elif isinstance(p, Poly):
             path = "M" + " L".join(f"{px(x)},{py(y)}" for x, y in p.pts) + " Z"
             shapes.append(dict(type="path", xref="paper", yref="paper", path=path, fillcolor=p.color,

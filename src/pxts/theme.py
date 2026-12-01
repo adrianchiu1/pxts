@@ -122,7 +122,7 @@ MCM_MAX_SCALE: float = 1.5            # charts scale uniformly, to at most 1.5x 
 MCM_TYPE: dict = {"title": 17, "subtitle": 12, "axis": 12, "source": 11}   # px
 MCM_LINE_LIMITS: dict = {"title": 2, "subtitle": 1, "footer": 2}
 MCM_LABEL_CONTRAST: float = 3.0       # text in a series colour is darkened to this contrast on white
-MCM_HOUSE_SOURCE: str = "GIC Calculations"   # every source line ends with this
+MCM_HOUSE_SOURCE: str = "MCM calculations"   # every source line ends with this
 
 
 # ---------------------------------------------------------------------------
