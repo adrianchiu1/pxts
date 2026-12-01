@@ -86,6 +86,45 @@ tsplot(df,
        labels=True)
 ```
 
+### House-style charts (`mcm_*`)
+
+A second family of chart functions draws to the MCM house chart style: a fixed
+design canvas that includes the title, subtitle, source and notes, Arial, the
+eight-colour palette, direct labels rather than legends, no gridlines, and
+automatic axis truncation for outliers. `tsplot()` and `posplot()` are unchanged.
+
+```python
+from pxts import mcm_plot, mcm_ohlcplot, mcm_barplot
+
+fig = mcm_plot(
+    df,
+    title={"main": "Economy A has outgrown Economy B by 0.5pp a year since 2022",
+           "sub": "Real GDP growth, % y/y, quarterly to 3Q26"},
+    source=["BEA"],                        # -> "Source: BEA; GIC Calculations"
+    notes=["2026 forecast (dashed)"],
+    forecast_from="2026-01-01",
+    recessions=[("2020-01-01", "2020-07-01")],
+)
+df.ts.mcm_plot()                           # also on the accessor
+```
+
+| Function | Draws |
+|---|---|
+| `mcm_plot(df)` | Lines; `yaxis2={"cols": [...]}` for a dual axis labelled (LHS)/(RHS) |
+| `mcm_ohlcplot(df)` | Candlesticks (green up, red down), optional line `overlays` |
+| `mcm_barplot(df)` | Columns over dates or categories; `stacked`, `total`; `horizontal=True` for bars |
+| `mcm_areaplot(df)` | Stacked areas, or overlapping with `stacked=False` |
+| `mcm_scatterplot(df, x, y)` | Scatter with a least-squares line per `group` |
+| `mcm_panelplot([...])` | Stacked panels sharing one x-axis (`size="tall"`) |
+| `mcm_pieplot(shares)` | The house alternative to a pie: sorted bars with shares |
+
+Shared options: `title`, `source`, `notes`, `size` (`"standard"` 480x278,
+`"narrow"` 371x278, `"tall"` 480x480), `scale` (up to 1.5), `recessions`,
+`legend`, `end_labels`, `last_values`, `clip`, `yfmt`, `backend`. Both backends
+draw the same resolved layout, so matplotlib and plotly output match. Text over
+the line limits (title 2, subtitle 1, source and notes 2) is cut and raises an
+`MCMStyleWarning`. `examples/mcm_demo.py` draws every form.
+
 ### Plot price against position
 
 `posplot()` shows how an asset traded alongside how much of it the portfolio held.

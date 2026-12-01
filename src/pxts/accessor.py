@@ -10,6 +10,7 @@ from pxts.core import infer_freq, set_tz, to_dense, validate_ts  # noqa: F401
 from pxts.io import write_csv as _write_csv, read_bdh as _read_bdh
 from pxts.plots import tsplot as _plot
 from pxts.position import posplot as _posplot
+from pxts import mcm as _mcm
 
 
 @pd.api.extensions.register_dataframe_accessor("ts")
@@ -119,3 +120,19 @@ class TsAccessor:
             source=source,
             backend=backend,
         )
+
+    def mcm_plot(self, **kwargs: Any):
+        """Line chart in the MCM house style. See pxts.mcm.mcm_plot for details."""
+        return _mcm.mcm_plot(self._obj, **kwargs)
+
+    def mcm_ohlcplot(self, **kwargs: Any):
+        """Candlestick chart in the MCM house style. See pxts.mcm.mcm_ohlcplot for details."""
+        return _mcm.mcm_ohlcplot(self._obj, **kwargs)
+
+    def mcm_barplot(self, **kwargs: Any):
+        """Column / horizontal bar chart in the MCM house style. See pxts.mcm.mcm_barplot."""
+        return _mcm.mcm_barplot(self._obj, **kwargs)
+
+    def mcm_areaplot(self, **kwargs: Any):
+        """Area chart in the MCM house style. See pxts.mcm.mcm_areaplot for details."""
+        return _mcm.mcm_areaplot(self._obj, **kwargs)
