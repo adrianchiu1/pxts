@@ -88,6 +88,44 @@ MASTER_SPACING_PX: int = 10
 
 
 # ---------------------------------------------------------------------------
+# MCM house chart style (mcm_plot, mcm_ohlcplot, mcm_barplot, ...)
+# ---------------------------------------------------------------------------
+# Values come from the house chart specification and are not meant to be
+# restyled. Charts are light mode only.
+
+# Series palette, in default order. Families: blues c1/c5/c7, warm c2/c6/c4,
+# neutrals c3/c8. c4, c7 and c8 are faint as thin lines; prefer them for
+# columns, areas and secondary series.
+MCM_COLORS: list = [
+    "#0545B3",  # c1 blue
+    "#D73027",  # c2 warm
+    "#000000",  # c3 neutral
+    "#FDAE61",  # c4 warm
+    "#74ADD1",  # c5 blue
+    "#F46D43",  # c6 warm
+    "#ABD9E9",  # c7 blue
+    "#C2C9CB",  # c8 neutral
+]
+MCM_CHART_BG: str = "#FFFFFF"
+MCM_CHART_INK: str = "#000000"        # titles, tick labels, ticks, source, zero line
+MCM_RECESSION_COLOR: str = "#CECEE8"  # always drawn at 50% opacity
+MCM_UP_COLOR: str = "#1A9850"         # candlestick up: derived, not house-specified
+MCM_DOWN_COLOR: str = "#D73027"       # candlestick down (= c2)
+MCM_TOOLTIP_BG: str = "#23201A"
+MCM_TOOLTIP_INK: str = "#F7F4EC"
+MCM_FONT_FAMILY: str = 'Arial, "Liberation Sans", Helvetica, sans-serif'
+
+# Fixed design canvases in px (96 px = 1 inch). Title, subtitle, source and
+# notes sit inside the canvas, so the aspect ratio is that of the whole chart.
+MCM_CANVAS: dict = {"standard": (480, 278), "narrow": (371, 278), "tall": (480, 480)}
+MCM_MAX_SCALE: float = 1.5            # charts scale uniformly, to at most 1.5x design width
+MCM_TYPE: dict = {"title": 17, "subtitle": 12, "axis": 12, "source": 11}   # px
+MCM_LINE_LIMITS: dict = {"title": 2, "subtitle": 1, "footer": 2}
+MCM_LABEL_CONTRAST: float = 3.0       # text in a series colour is darkened to this contrast on white
+MCM_HOUSE_SOURCE: str = "MCM calculations"   # every source line ends with this
+
+
+# ---------------------------------------------------------------------------
 # Backend-specific theme application
 # ---------------------------------------------------------------------------
 

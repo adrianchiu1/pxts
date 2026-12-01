@@ -52,6 +52,11 @@ from pxts._backend import get_backend, IS_JUPYTER  # noqa: E402
 from pxts.theme import apply_theme, FT_COLORS, OKABE_ITO_COLORS  # noqa: E402
 from pxts.plots import tsplot  # noqa: E402
 from pxts.position import posplot  # noqa: E402
+from pxts.mcm import (  # noqa: E402
+    mcm_plot, mcm_ohlcplot, mcm_barplot, mcm_areaplot, mcm_scatterplot,
+    mcm_panelplot, mcm_pieplot, MCMStyleWarning,
+)
+from pxts.theme import MCM_COLORS  # noqa: E402
 
 apply_theme()  # Runs once at import — registers plotly template + sets matplotlib rcParams
 
@@ -73,6 +78,15 @@ __all__ = [
     "posplot",
     "FT_COLORS",
     "OKABE_ITO_COLORS",
+    "mcm_plot",
+    "mcm_ohlcplot",
+    "mcm_barplot",
+    "mcm_areaplot",
+    "mcm_scatterplot",
+    "mcm_panelplot",
+    "mcm_pieplot",
+    "MCMStyleWarning",
+    "MCM_COLORS",
 ]
 
 __version__ = "0.1.0"
